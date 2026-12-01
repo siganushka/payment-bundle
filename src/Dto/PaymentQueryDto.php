@@ -14,10 +14,10 @@ class PaymentQueryDto
     public function __construct(
         #[QueryFilter(expr: Comparison::CONTAINS)]
         public readonly ?string $number = null,
-        #[QueryFilter]
-        public readonly ?string $gateway = null,
-        #[QueryFilter]
-        public readonly ?PaymentState $state = null,
+        #[QueryFilter(expr: Comparison::IN)]
+        public readonly string|array|null $gateway = null,
+        #[QueryFilter(expr: Comparison::IN)]
+        public readonly PaymentState|array|null $state = null,
         #[QueryFilter(expr: ['startAt' => Comparison::GTE, 'endAt' => Comparison::LTE])]
         public readonly ?DateRangeDto $createdAt = null,
         public readonly ?string $dtype = null,
