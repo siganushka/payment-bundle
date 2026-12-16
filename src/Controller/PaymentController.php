@@ -7,6 +7,7 @@ namespace Siganushka\PaymentBundle\Controller;
 use Doctrine\ORM\EntityManagerInterface;
 use Knp\Component\Pager\PaginatorInterface;
 use Psr\Log\LoggerInterface;
+use Siganushka\GenericBundle\Dto\PageQueryDto;
 use Siganushka\PaymentBundle\Dto\PaymentCreateDto;
 use Siganushka\PaymentBundle\Dto\PaymentQueryDto;
 use Siganushka\PaymentBundle\Exception\PaymentFailedException;
@@ -35,10 +36,10 @@ class PaymentController extends AbstractController
     {
     }
 
-    public function getCollection(PaginatorInterface $paginator, #[MapQueryString] PaymentQueryDto $dto): Response
+    public function getCollection(PaginatorInterface $paginator, PageQueryDto $page, #[MapQueryString] PaymentQueryDto $dto): Response
     {
         $qb = $this->paymentRepository->createQueryBuilderFromDto('t', $dto);
-        $pagination = $paginator->paginate($qb);
+        $pagination = $paginator->paginate($qb, $page->page, $page->size);
 
         return $this->json($pagination, context: [
             AbstractNormalizer::GROUPS => ['payment.collection'],
