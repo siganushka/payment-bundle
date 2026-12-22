@@ -34,6 +34,7 @@ abstract class AbstractAlipay extends AbstractPaymentGateway
     {
         $options = array_merge([
             'out_trade_no' => $payment->getNumber(),
+            'out_request_no' => $refund->getNumber(),
             'refund_amount_as_cents' => $refund->getAmount(),
         ], $payment->context()[self::REFUND_OPTIONS] ?? []);
 
@@ -52,11 +53,13 @@ abstract class AbstractAlipay extends AbstractPaymentGateway
             throw new PaymentFailedException($th->getMessage(), $th->getData());
         }
 
-        $asCents = static fn (string $key) => (int) ($data[$key] * 100);
+        $asCents = static fn (string $key) => (int) round((float) $data[$key] * 100);
         if (\array_key_exists('out_biz_no', $data)
             && \array_key_exists('refund_fee', $data)
             && \array_key_exists('trade_status', $data)) {
-            return new RefundNotifyResult('TRADE_SUCCESS' === $data['trade_status'], $data['out_biz_no'], $asCents('refund_fee'), $data);
+            $successful = \in_array($data['trade_status'], ['TRADE_SUCCESS', 'TRADE_CLOSED'], true);
+
+            return new RefundNotifyResult($successful, $data['out_biz_no'], $asCents('refund_fee'), $data);
         }
 
         if (\array_key_exists('out_trade_no', $data)

@@ -41,6 +41,9 @@ abstract class AbstractWxpay extends AbstractPaymentGateway
     #[Required]
     #[Autowire(param: 'kernel.debug')]
     public bool $debug;
+    #[Required]
+    #[Autowire(param: 'siganushka_payment.payment_cancel_seconds')]
+    public int $paymentCancelSeconds;
 
     public function refund(PaymentInterface $payment, PaymentRefundInterface $refund): array
     {
@@ -74,13 +77,20 @@ abstract class AbstractWxpay extends AbstractPaymentGateway
 
         // @see https://pay.weixin.qq.com/doc/v2/merchant/4011935223
         if (\array_key_exists('req_info', $data)) {
-            $data = $this->notifyHandler->decryptReqInfo($data['req_info']);
+            try {
+                $data = $this->notifyHandler->decryptReqInfo($data['req_info']);
+            } catch (\Throwable $th) {
+                throw new PaymentFailedException($th->getMessage(), $data);
+            }
         }
 
         if (\array_key_exists('out_refund_no', $data)
             && \array_key_exists('refund_fee', $data)
             && \array_key_exists('refund_status', $data)) {
-            return new RefundNotifyResult('SUCCESS' === $data['refund_status'], $data['out_refund_no'], (int) $data['refund_fee'], $data);
+            $successful = 'SUCCESS' === $data['refund_status'];
+
+            return (new RefundNotifyResult($successful, $data['out_refund_no'], (int) $data['refund_fee'], $data))
+                ->setFailedReason($successful ? null : $data['refund_status']);
         }
 
         throw new PaymentFailedException('Invalid request.', $data);
@@ -96,7 +106,7 @@ abstract class AbstractWxpay extends AbstractPaymentGateway
     protected function doPay(PaymentInterface $payment, array $options = []): array
     {
         $callback = function (ItemInterface $item) use ($payment, $options): array {
-            $item->expiresAfter(3600);
+            $item->expiresAfter($this->paymentCancelSeconds);
 
             $title = $payment->getTitle();
             if ($title instanceof TranslatableInterface) {
@@ -110,7 +120,11 @@ abstract class AbstractWxpay extends AbstractPaymentGateway
                 'notify_url' => $this->generateNotifyUrl(),
             ], $payment->context()[self::PAY_OPTIONS] ?? [], $options);
 
-            return $this->unifiedorder->send($mergedOptions);
+            try {
+                return $this->unifiedorder->send($mergedOptions);
+            } catch (ParseResponseException $th) {
+                throw new PaymentFailedException($th->getMessage(), $th->getResponseData());
+            }
         };
 
         $key = \sprintf('siganushka_payment_%s', $payment->getNumber());

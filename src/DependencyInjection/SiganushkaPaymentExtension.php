@@ -47,7 +47,11 @@ class SiganushkaPaymentExtension extends Extension implements PrependExtensionIn
         $paymentSetExpiredListener->addTag('doctrine.orm.entity_listener', ['event' => Events::prePersist, 'entity' => $config['payment_class'], 'priority' => 4]);
 
         $paymentCancelMessageListener = $container->findDefinition(PaymentCancelMessageListener::class);
-        $paymentCancelMessageListener->addTag('doctrine.orm.entity_listener', ['event' => Events::postPersist, 'entity' => $config['payment_class'], 'priority' => -256]);
+        $paymentCancelMessageListener
+            ->addTag('doctrine.orm.entity_listener', ['event' => Events::postPersist, 'entity' => $config['payment_class'], 'priority' => -256])
+            ->addTag('doctrine.event_listener', ['event' => Events::postFlush])
+            ->addTag('doctrine.event_listener', ['event' => Events::onClear])
+        ;
 
         if (!interface_exists(MessageBusInterface::class) || !$config['payment_cancel_transport']) {
             $container->removeDefinition(PaymentCancelMessageListener::class);

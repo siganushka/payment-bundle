@@ -14,6 +14,8 @@ abstract class AbstractPaymentGateway implements PaymentGatewayInterface
     #[Required]
     public UrlGeneratorInterface $generator;
 
+    private ?string $name = null;
+
     public function supports(PaymentInterface $payment): bool
     {
         return true;
@@ -21,12 +23,16 @@ abstract class AbstractPaymentGateway implements PaymentGatewayInterface
 
     protected function generateNotifyUrl(): string
     {
-        /** @var AsTaggedItem|null */
-        $attribute = ((new \ReflectionClass($this))->getAttributes(AsTaggedItem::class)[0] ?? null)?->newInstance();
-        if (null === $attribute || null === $gateway = $attribute->index) {
-            throw new \RuntimeException('The index argument for AsTaggedItem cannot be empty.');
+        if (null === $this->name) {
+            /** @var AsTaggedItem|null */
+            $attribute = ((new \ReflectionClass($this))->getAttributes(AsTaggedItem::class)[0] ?? null)?->newInstance();
+            if (null === $attribute || null === $gateway = $attribute->index) {
+                throw new \RuntimeException('The index argument for AsTaggedItem cannot be empty.');
+            }
+
+            $this->name = $gateway;
         }
 
-        return $this->generator->generate('siganushka_payment_notify', compact('gateway'), UrlGeneratorInterface::ABSOLUTE_URL);
+        return $this->generator->generate('siganushka_payment_notify', ['gateway' => $this->name], UrlGeneratorInterface::ABSOLUTE_URL);
     }
 }

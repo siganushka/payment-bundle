@@ -42,7 +42,7 @@ class PaymentTest extends TestCase
         $payment1->addRefund($refund2);
         $payment1->addRefund($refund3);
         static::assertSame(30, $payment1->getRefundedAmount());
-        static::assertSame(70, $payment1->getRefundableAmount());
+        static::assertSame(40, $payment1->getRefundableAmount());
 
         $refund3->setSuccessful(true);
         static::assertSame(60, $payment1->getRefundedAmount());
@@ -59,5 +59,21 @@ class PaymentTest extends TestCase
         static::assertNull($payment2->getNumber());
         static::assertNull($payment2->getDetails());
         static::assertSame(PaymentState::Succeed, $payment2->getState());
+    }
+
+    public function testGetRefundableAmountExcludesPendingRefund(): void
+    {
+        $payment = (new FooPayment('x', 100))->setState(PaymentState::Succeed);
+
+        $refund = (new TestPaymentRefund($payment))->setAmount(40);
+        $payment->addRefund($refund);
+
+        static::assertSame(0, $payment->getRefundedAmount());
+        static::assertSame(60, $payment->getRefundableAmount());
+
+        $refund->setFailedReason('Refund failed.');
+
+        static::assertSame(0, $payment->getRefundedAmount());
+        static::assertSame(100, $payment->getRefundableAmount());
     }
 }

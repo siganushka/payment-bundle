@@ -13,22 +13,43 @@ use Symfony\Component\Messenger\Stamp\DelayStamp;
 
 class PaymentCancelMessageListener
 {
+    /**
+     * @var array<int, PaymentInterface>
+     */
+    private array $pendingPayments = [];
+
     public function __construct(private readonly MessageBusInterface $messageBus)
     {
     }
 
     public function __invoke(PaymentInterface $entity): void
     {
-        $number = $entity->getNumber();
-        if (!$number || PaymentState::Pending !== $entity->getState() || !$entity->getExpiredAt()) {
-            return;
+        $this->pendingPayments[] = $entity;
+    }
+
+    public function postFlush(): void
+    {
+        $payments = $this->pendingPayments;
+        $this->pendingPayments = [];
+
+        foreach ($payments as $entity) {
+            $number = $entity->getNumber();
+            $expiredAt = $entity->getExpiredAt();
+            if (null === $number || null === $expiredAt || PaymentState::Pending !== $entity->getState()) {
+                continue;
+            }
+
+            $message = new PaymentCancelMessage($number);
+            $envelope = (new Envelope($message))
+                ->with(DelayStamp::delayUntil($expiredAt))
+            ;
+
+            $this->messageBus->dispatch($envelope);
         }
+    }
 
-        $message = new PaymentCancelMessage($number);
-        $envelope = (new Envelope($message))
-            ->with(DelayStamp::delayUntil($entity->getExpiredAt()))
-        ;
-
-        $this->messageBus->dispatch($envelope);
+    public function onClear(): void
+    {
+        $this->pendingPayments = [];
     }
 }

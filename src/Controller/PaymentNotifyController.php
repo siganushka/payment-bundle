@@ -39,19 +39,19 @@ class PaymentNotifyController extends AbstractController
         $this->logger->info('Payment notify has been triggered.', compact('gateway'));
 
         try {
-            $gateway = $registry->get($gateway);
+            $instance = $registry->get($gateway);
         } catch (UnsupportedGatewayException $th) {
-            return new Response($th->getMessage());
+            return new Response($th->getMessage(), Response::HTTP_NOT_FOUND);
         }
 
         try {
-            $result = $gateway->notify($request);
+            $result = $instance->notify($request);
 
             $this->entityManager->wrapInTransaction($result instanceof RefundNotifyResult
-                ? fn () => $this->handleRefund($result)
-                : fn () => $this->handlePay($result));
+                ? fn () => $this->handleRefund($result, $gateway)
+                : fn () => $this->handlePay($result, $gateway));
 
-            return $gateway->notifyResponse(true);
+            return $instance->notifyResponse(true);
         } catch (\Throwable $th) {
             $context = ['error' => $th->getMessage()];
             if ($th instanceof PaymentFailedException) {
@@ -60,37 +60,54 @@ class PaymentNotifyController extends AbstractController
 
             $this->logger->error('Payment notify error.', $context);
 
-            return $gateway->notifyResponse(false, $context['error']);
+            return $instance->notifyResponse(false, $context['error']);
         }
     }
 
-    private function handlePay(NotifyResult $result): void
+    private function handlePay(NotifyResult $result, string $gateway): void
     {
         $payment = $this->paymentRepository->findOneByNumberWithLock($result->getNumber())
             ?? throw new \RuntimeException(\sprintf('Payment #%s not found.', $result->getNumber()));
 
+        if ($payment->getGateway() !== $gateway) {
+            throw new \RuntimeException(\sprintf('Payment #%s notify gateway invalid.', $result->getNumber()));
+        }
+
         if ($payment->getAmount() !== $result->getAmount()) {
             throw new \RuntimeException(\sprintf('Payment #%s notify amount invalid.', $result->getNumber()));
+        }
+
+        $currentState = $payment->getState();
+        if (PaymentState::Succeed === $currentState) {
+            return;
         }
 
         [$state, $event] = $result->isSuccessful()
             ? [PaymentState::Succeed, new PaymentSuccessEvent($payment)]
             : [PaymentState::Failed, new PaymentFailureEvent($payment)];
 
-        if ($state === $payment->getState()) {
+        if ($state === $currentState || (PaymentState::Cancelled === $currentState && !$result->isSuccessful())) {
             return;
+        }
+
+        if (PaymentState::Cancelled === $currentState) {
+            $this->logger->warning('Payment notify succeeded after cancellation.', ['number' => $result->getNumber(), 'gateway' => $gateway]);
         }
 
         $payment->setDetails($result->getDetails());
         $payment->setState($state);
 
+        if (PaymentState::Succeed === $state) {
+            $payment->setFailedReason(null);
+        }
+
         $this->eventDispatcher->dispatch($event);
     }
 
-    private function handleRefund(RefundNotifyResult $result): void
+    private function handleRefund(RefundNotifyResult $result, string $gateway): void
     {
         $number = $result->getNumber();
-        $refund = $this->refundRepository->findOneBy(compact('number'))
+        $refund = $this->refundRepository->findOneByNumberWithLock($number)
             ?? throw new \RuntimeException(\sprintf('Payment refund #%s not found.', $number));
 
         if ($refund->getAmount() !== $result->getAmount()) {
@@ -102,8 +119,18 @@ class PaymentNotifyController extends AbstractController
             return;
         }
 
+        if ($payment->getGateway() !== $gateway) {
+            throw new \RuntimeException(\sprintf('Payment refund #%s notify gateway invalid.', $number));
+        }
+
         $refund->setDetails($result->getDetails());
         $refund->setSuccessful($result->isSuccessful());
+
+        if ($result->isSuccessful()) {
+            $refund->setFailedReason(null);
+        } else {
+            $refund->setFailedReason($result->getFailedReason() ?? 'Refund failed.');
+        }
 
         $event = $result->isSuccessful()
             ? new RefundSuccessEvent($payment, $refund)

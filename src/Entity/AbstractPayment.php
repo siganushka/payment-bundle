@@ -103,7 +103,7 @@ abstract class AbstractPayment implements PaymentInterface
         return $this->failedReason;
     }
 
-    public function setFailedReason(string $failedReason): static
+    public function setFailedReason(?string $failedReason): static
     {
         $this->failedReason = $failedReason;
 
@@ -166,7 +166,14 @@ abstract class AbstractPayment implements PaymentInterface
 
     public function getRefundableAmount(): int
     {
-        return $this->isRefundSupported() ? max(0, $this->amount - $this->getRefundedAmount()) : 0;
+        if (!$this->isRefundSupported()) {
+            return 0;
+        }
+
+        // 退款以渠道异步通知为准，未成功且无失败原因的退款单视为处理中，同样占用可退额度。
+        $pendingAmount = $this->refunds->reduce(static fn (int $carry, PaymentRefundInterface $item) => !$item->isSuccessful() && null === $item->getFailedReason() ? $carry + ($item->getAmount() ?? 0) : $carry, 0);
+
+        return max(0, $this->amount - $this->getRefundedAmount() - $pendingAmount);
     }
 
     public function getType(): string

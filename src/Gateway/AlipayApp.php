@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Siganushka\PaymentBundle\Gateway;
 
-use Siganushka\ApiFactory\Wxpay\ParameterUtils;
+use Siganushka\ApiFactory\Alipay\ParameterUtils;
 use Siganushka\PaymentBundle\Model\PaymentInterface;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 use Symfony\Contracts\Translation\TranslatableInterface;
@@ -33,6 +33,8 @@ class AlipayApp extends AbstractAlipay
             'notify_url' => $this->generateNotifyUrl(),
         ], $payment->context()[self::PAY_OPTIONS] ?? []);
 
-        return $this->parameterUtils->app($options);
+        $params = $this->parameterUtils->app($options);
+
+        return compact('params');
     }
 }

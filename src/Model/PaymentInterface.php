@@ -32,7 +32,7 @@ interface PaymentInterface extends TimestampableInterface, ExpirableInterface
 
     public function getFailedReason(): ?string;
 
-    public function setFailedReason(string $failedReason): static;
+    public function setFailedReason(?string $failedReason): static;
 
     public function getState(): PaymentState;
 

@@ -20,7 +20,7 @@ class PaymentRepository extends GenericEntityRepository
     /**
      * @return T|null
      */
-    public function findOneByNumber(mixed $number): ?PaymentInterface
+    public function findOneByNumber(string $number): ?PaymentInterface
     {
         return $this->findOneBy(compact('number'));
     }
@@ -28,7 +28,7 @@ class PaymentRepository extends GenericEntityRepository
     /**
      * @return T|null
      */
-    public function findOneByNumberWithLock(mixed $number): ?PaymentInterface
+    public function findOneByNumberWithLock(string $number): ?PaymentInterface
     {
         $qb = $this->createQueryBuilder('p')
             ->where('p.number = :number')

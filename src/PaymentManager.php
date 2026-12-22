@@ -27,11 +27,19 @@ class PaymentManager implements PaymentManagerInterface
 
     public function pay(PaymentInterface $payment): array
     {
+        if (PaymentState::Pending !== $state = $payment->getState()) {
+            throw new \LogicException(\sprintf('The payment cannot be paid in "%s" state.', $state->value));
+        }
+
         $gateway = $this->paymentRegistry->get($payment->getGateway());
 
         try {
             $result = $gateway->pay($payment);
+
+            // @phpstan-ignore identical.alwaysFalse (the gateway may change the payment state)
             if (PaymentState::Succeed === $payment->getState()) {
+                $payment->setFailedReason(null);
+
                 $this->eventDispatcher->dispatch(new PaymentSuccessEvent($payment));
             }
 
@@ -52,11 +60,23 @@ class PaymentManager implements PaymentManagerInterface
 
     public function refund(PaymentInterface $payment, PaymentRefundInterface $refund): array
     {
+        if (!$payment->isRefundSupported()) {
+            throw new \LogicException('The payment does not support refund.');
+        }
+
+        $amount = $refund->getAmount();
+        if (null === $amount || $amount <= 0 || $amount > $payment->getRefundableAmount()) {
+            throw new \LogicException(\sprintf('The refund amount "%s" is invalid.', $amount));
+        }
+
         $gateway = $this->paymentRegistry->get($payment->getGateway());
+
+        // 退款结果以渠道异步通知为准，先落库处理中的退款单，避免重复提交造成超额退款。
+        $payment->addRefund($refund);
+        $this->entityManager->flush();
 
         try {
             $result = $gateway->refund($payment, $refund);
-            $payment->addRefund($refund);
 
             if ($refund->isSuccessful()) {
                 $this->eventDispatcher->dispatch(new RefundSuccessEvent($payment, $refund));
@@ -69,7 +89,6 @@ class PaymentManager implements PaymentManagerInterface
             $refund->setDetails($th->getDetails());
             $refund->setSuccessful(false);
             $refund->setFailedReason($th->getMessage());
-            $payment->addRefund($refund);
 
             $this->eventDispatcher->dispatch(new RefundFailureEvent($payment, $refund));
             $this->entityManager->flush();

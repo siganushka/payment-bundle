@@ -11,13 +11,13 @@ class PaymentSetExpiredListener
 {
     public function __construct(
         #[Autowire(param: 'siganushka_payment.payment_cancel_seconds')]
-        private readonly int $seconds)
+        public int $paymentCancelSeconds)
     {
     }
 
     public function __invoke(PaymentInterface $entity): void
     {
-        $defaultExpiredAt = (new \DateTimeImmutable())->modify(\sprintf('+%d seconds', $this->seconds));
+        $defaultExpiredAt = (new \DateTimeImmutable())->modify(\sprintf('+%d seconds', $this->paymentCancelSeconds));
         $currentExpiredAt = $entity->getExpiredAt();
 
         if (!$currentExpiredAt || $currentExpiredAt > $defaultExpiredAt) {

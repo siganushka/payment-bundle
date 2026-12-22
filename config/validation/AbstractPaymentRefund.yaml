@@ -4,5 +4,3 @@ Siganushka\PaymentBundle\Entity\AbstractPaymentRefund:
             - NotBlank: ~
             - GreaterThan: { value: 0 }
             - LessThanOrEqual: { propertyPath: payment?.refundableAmount }
-        note:
-            - Length: { max: 32 }

@@ -22,8 +22,6 @@ return static function (ContainerConfigurator $container): void {
             '../src/Event/',
             '../src/Exception/',
             '../src/Message/',
-            '../src/PaymentResult.php',
-            '../src/PaymentResultInterface.php',
             '../src/SiganushkaPaymentBundle.php',
         ]);
 };

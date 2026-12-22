@@ -13,7 +13,7 @@ class PaymentFailedException extends \RuntimeException
         parent::__construct($failedReason);
     }
 
-    public function getFailedReason(): ?string
+    public function getFailedReason(): string
     {
         return $this->failedReason;
     }
