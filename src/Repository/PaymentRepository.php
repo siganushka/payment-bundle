@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Siganushka\PaymentBundle\Repository;
 
 use Doctrine\DBAL\LockMode;
+use Doctrine\ORM\Mapping\ClassMetadata;
+use Doctrine\ORM\Query;
 use Doctrine\ORM\QueryBuilder;
 use Siganushka\GenericBundle\Repository\GenericEntityRepository;
 use Siganushka\PaymentBundle\Dto\PaymentQueryDto;
@@ -59,5 +61,13 @@ class PaymentRepository extends GenericEntityRepository
         }
 
         return $qb;
+    }
+
+    #[\Override]
+    public function prepareQuery(Query $query): Query
+    {
+        $query->setFetchMode($this->getClassName(), 'refunds', ClassMetadata::FETCH_EAGER);
+
+        return $query;
     }
 }

@@ -43,7 +43,9 @@ class PaymentController extends AbstractController
         }
 
         $qb = $this->paymentRepository->createQueryBuilderFromDto('t', $dto);
-        $pagination = $paginator->paginate($qb, $page->page, $page->size);
+        $query = $this->paymentRepository->prepareQuery($qb->getQuery());
+
+        $pagination = $paginator->paginate($query, $page->page, $page->size);
 
         return $this->json($pagination, context: [
             AbstractNormalizer::GROUPS => ['payment.collection'],
