@@ -33,7 +33,7 @@ final class PaymentControllerTest extends TestCase
 
         $repository = $this->createMock(PaymentRepository::class);
         $repository->expects(static::once())
-            ->method('createQueryBuilderFromDto')
+            ->method('createQueryBuilderWithQueryDto')
             ->with('t', $dto)
             ->willReturn($qb)
         ;

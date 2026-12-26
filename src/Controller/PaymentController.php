@@ -38,7 +38,7 @@ class PaymentController extends AbstractController
 
     public function getCollection(PaginatorInterface $paginator, PageQueryDto $page, #[MapQueryString] PaymentQueryDto $dto): Response
     {
-        $qb = $this->paymentRepository->createQueryBuilderFromDto('t', $dto);
+        $qb = $this->paymentRepository->createQueryBuilderWithQueryDto('t', $dto);
         $query = $this->paymentRepository->prepareQuery($qb->getQuery());
 
         $pagination = $paginator->paginate($query, $page->page, $page->size);

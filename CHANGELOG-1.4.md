@@ -9,3 +9,7 @@
 ### 变更
 
 - 支付列表接口改为向分页器传递 `Query`（而非 `QueryBuilder`），使 `prepareQuery()` 设置的加载策略生效
+
+### 弃用
+
+- `PaymentRepository::createQueryBuilderFromDto()`，改用 `createQueryBuilderWithQueryDto()`，将在 2.0 移除

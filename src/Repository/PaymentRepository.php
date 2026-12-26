@@ -47,12 +47,12 @@ class PaymentRepository extends GenericEntityRepository
         return $entity;
     }
 
-    public function createQueryBuilderFromDto(string $alias, PaymentQueryDto $dto): QueryBuilder
+    #[\Override]
+    public function createQueryBuilderWithQueryDto(string $alias, object $dto): QueryBuilder
     {
-        $criteria = self::createCriteriaFromDto($dto);
+        \assert($dto instanceof PaymentQueryDto);
 
-        $qb = $this->createQueryBuilderWithOrderBy($alias);
-        $qb->addCriteria($criteria);
+        $qb = parent::createQueryBuilderWithQueryDto($alias, $dto);
 
         if ($dto->dtype) {
             $qb->andWhere(\sprintf('%s INSTANCE OF :dtype', $alias))
@@ -61,6 +61,14 @@ class PaymentRepository extends GenericEntityRepository
         }
 
         return $qb;
+    }
+
+    /**
+     * @deprecated since 1.4, use createQueryBuilderWithQueryDto() instead.
+     */
+    public function createQueryBuilderFromDto(string $alias, PaymentQueryDto $dto): QueryBuilder
+    {
+        return $this->createQueryBuilderWithQueryDto($alias, $dto);
     }
 
     #[\Override]
