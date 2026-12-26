@@ -25,6 +25,7 @@
     "require-dev": {
         "symfony/messenger": "^7.4|^8.0",
         "siganushka/alipay-api": "^1.4@dev",
+        "siganushka/api-factory": "^1.4@dev",
         "siganushka/wxpay-api": "^1.4@dev",
         "godruoyi/php-snowflake": "^3.0"
     },
