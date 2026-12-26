@@ -40,7 +40,7 @@ abstract class AbstractPayment implements PaymentInterface
     /**
      * @var string Cached inheritance type
      */
-    private string $__type;
+    private string $_type;
 
     public function __construct(protected readonly string $gateway)
     {
@@ -178,7 +178,7 @@ abstract class AbstractPayment implements PaymentInterface
 
     public function getType(): string
     {
-        return $this->__type ??= ClassUtils::generateAlias($this);
+        return $this->_type ??= ClassUtils::generateAlias($this);
     }
 
     public function getTitle(): string|TranslatableInterface
