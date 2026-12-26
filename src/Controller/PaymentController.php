@@ -38,10 +38,6 @@ class PaymentController extends AbstractController
 
     public function getCollection(PaginatorInterface $paginator, PageQueryDto $page, #[MapQueryString] PaymentQueryDto $dto): Response
     {
-        if ($dto->dtype && !is_a($dto->dtype, $this->paymentRepository->getClassName(), true)) {
-            throw new BadRequestHttpException(\sprintf('The dtype "%s" is invalid.', $dto->dtype));
-        }
-
         $qb = $this->paymentRepository->createQueryBuilderFromDto('t', $dto);
         $query = $this->paymentRepository->prepareQuery($qb->getQuery());
 
