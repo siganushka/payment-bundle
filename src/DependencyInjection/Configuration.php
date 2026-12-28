@@ -55,10 +55,7 @@ class Configuration implements ConfigurationInterface
             ->end()
             ->integerNode('payment_cancel_seconds')
                 ->defaultValue(3600)
-                ->validate()
-                    ->ifTrue(static fn (mixed $v): bool => \is_int($v) && $v <= 0)
-                    ->thenInvalid('The value must be greater than 0, %s given.')
-                ->end()
+                ->min(1)
             ->end()
         ;
 
