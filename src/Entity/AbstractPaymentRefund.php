@@ -4,25 +4,48 @@ declare(strict_types=1);
 
 namespace Siganushka\PaymentBundle\Entity;
 
+use Doctrine\ORM\Mapping as ORM;
 use Siganushka\Contracts\Doctrine\TimestampableTrait;
 use Siganushka\PaymentBundle\Model\PaymentInterface;
 use Siganushka\PaymentBundle\Model\PaymentRefundInterface;
+use Siganushka\PaymentBundle\Repository\PaymentRefundRepository;
 
 /**
  * @template TPayment of PaymentInterface = PaymentInterface
  */
+#[ORM\MappedSuperclass(repositoryClass: PaymentRefundRepository::class)]
+#[ORM\UniqueConstraint(columns: ['number'])]
 abstract class AbstractPaymentRefund implements PaymentRefundInterface
 {
     use TimestampableTrait;
 
+    #[ORM\Id]
+    #[ORM\GeneratedValue]
+    #[ORM\Column]
     protected ?int $id = null;
-    /** @var TPayment|null */
+
+    /**
+     * @var TPayment|null
+     */
+    #[ORM\ManyToOne(inversedBy: 'refunds')]
     protected ?PaymentInterface $payment = null;
+
+    #[ORM\Column]
     protected ?string $number = null;
+
+    #[ORM\Column]
     protected ?int $amount = null;
+
+    #[ORM\Column(nullable: true)]
     protected ?array $details = null;
+
+    #[ORM\Column]
     protected bool $successful = false;
+
+    #[ORM\Column(nullable: true)]
     protected ?string $failedReason = null;
+
+    #[ORM\Column(nullable: true)]
     protected ?string $note = null;
 
     /**

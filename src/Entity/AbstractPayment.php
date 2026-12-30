@@ -6,35 +6,62 @@ namespace Siganushka\PaymentBundle\Entity;
 
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
+use Doctrine\ORM\Mapping as ORM;
 use Siganushka\Contracts\Doctrine\ExpirableTrait;
 use Siganushka\Contracts\Doctrine\TimestampableTrait;
 use Siganushka\GenericBundle\Utils\ClassUtils;
 use Siganushka\PaymentBundle\Enum\PaymentState;
 use Siganushka\PaymentBundle\Model\PaymentInterface;
 use Siganushka\PaymentBundle\Model\PaymentRefundInterface;
+use Siganushka\PaymentBundle\Repository\PaymentRepository;
 use Symfony\Component\Translation\TranslatableMessage;
 use Symfony\Contracts\Translation\TranslatableInterface;
 
 /**
  * @template TRefund of PaymentRefundInterface = PaymentRefundInterface
  */
+#[ORM\MappedSuperclass(repositoryClass: PaymentRepository::class)]
+#[ORM\UniqueConstraint(columns: ['number'])]
+#[ORM\HasLifecycleCallbacks]
 abstract class AbstractPayment implements PaymentInterface
 {
     use ExpirableTrait;
     use TimestampableTrait;
 
+    #[ORM\Id]
+    #[ORM\GeneratedValue]
+    #[ORM\Column]
     protected ?int $id = null;
+
+    #[ORM\Column]
     protected ?string $number = null;
+
+    #[ORM\Column]
     protected ?int $amount = null;
+
+    #[ORM\Column]
     protected ?int $refundedAmount = null;
+
+    #[ORM\Column]
+    protected readonly string $gateway;
+
+    #[ORM\Column]
     protected ?string $currency = null;
+
+    #[ORM\Column(nullable: true)]
     protected ?array $details = null;
+
+    #[ORM\Column(enumType: PaymentState::class)]
     protected PaymentState $state = PaymentState::Pending;
+
+    #[ORM\Column(nullable: true)]
     protected ?string $failedReason = null;
 
     /**
      * @var Collection<int, TRefund>
      */
+    #[ORM\OneToMany(targetEntity: PaymentRefundInterface::class, mappedBy: 'payment', cascade: ['all'], orphanRemoval: true)]
+    #[ORM\OrderBy(['id' => 'DESC'])]
     protected Collection $refunds;
 
     /**
@@ -42,8 +69,9 @@ abstract class AbstractPayment implements PaymentInterface
      */
     private string $_type;
 
-    public function __construct(protected readonly string $gateway)
+    public function __construct(string $gateway)
     {
+        $this->gateway = $gateway;
         $this->refunds = new ArrayCollection();
     }
 
@@ -64,6 +92,7 @@ abstract class AbstractPayment implements PaymentInterface
         return $this->amount;
     }
 
+    #[ORM\PreFlush]
     public function getRefundedAmount(): int
     {
         return $this->refundedAmount ??= $this->refunds->reduce(static fn (int $carry, PaymentRefundInterface $item) => $item->isSuccessful() ? $carry + $item->getAmount() : $carry, 0);
